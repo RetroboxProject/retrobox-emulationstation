@@ -1,8 +1,8 @@
 diff --git a/es-app/src/ApiSystem.cpp b/es-app/src/ApiSystem.cpp
-index eedfc03..9e535bc 100644
+index 515c9fde5..24e192aa1 100644
 --- a/es-app/src/ApiSystem.cpp
 +++ b/es-app/src/ApiSystem.cpp
-@@ -2816,6 +2816,29 @@ std::pair<std::string, int> ApiSystem::setXdpDns(bool enable)
+@@ -2859,6 +2859,29 @@ std::pair<std::string, int> ApiSystem::setXdpDns(bool enable)
  	return executeScript(std::string("retrobox-xdp-dns ") + (enable ? "on" : "off") + " 2>&1", nullptr);
  }
  
@@ -33,10 +33,10 @@ index eedfc03..9e535bc 100644
  {
  	LOG(LogInfo) << "ApiSystem::getCurrentTimezone";
 diff --git a/es-app/src/ApiSystem.h b/es-app/src/ApiSystem.h
-index f9e29ac..a93d516 100644
+index 57872358a..d2b4029f9 100644
 --- a/es-app/src/ApiSystem.h
 +++ b/es-app/src/ApiSystem.h
-@@ -399,6 +399,12 @@ public:
+@@ -403,6 +403,12 @@ public:
  	std::vector<std::string> getSystemLanguages();
  	std::string getSystemLanguage();
  	std::pair<std::string, int> setSystemLanguage(const std::string& language);
@@ -50,12 +50,12 @@ index f9e29ac..a93d516 100644
  	// network settings through retrobox-xdp-dns (retrobox-system-settings):
  	// 1 on, 0 off, -1 when this machine has no retrobox-xdp-dns
 diff --git a/es-app/src/guis/GuiMenu.cpp b/es-app/src/guis/GuiMenu.cpp
-index fd9ed61..b8fc0a8 100644
+index 2d0e88e92..f363d7b9e 100644
 --- a/es-app/src/guis/GuiMenu.cpp
 +++ b/es-app/src/guis/GuiMenu.cpp
-@@ -1793,6 +1793,88 @@ void GuiMenu::openSystemSettings()
- 	  }
+@@ -1837,6 +1837,88 @@ void GuiMenu::openSystemSettings()
  	}
+ #endif
  
 +	// retrobox: console mode's main screen and its resolution, as batocera's VIDEO OUTPUT and
 +	// VIDEO MODE. They are saved with the system settings program ("display set"); nothing
@@ -142,7 +142,7 @@ index fd9ed61..b8fc0a8 100644
  #ifdef BATOCERA
  	// video device
  	std::vector<std::string> availableVideo = ApiSystem::getInstance()->getAvailableVideoOutputDevices();
-@@ -2366,6 +2448,17 @@ void GuiMenu::openSystemSettings()
+@@ -2410,6 +2492,17 @@ void GuiMenu::openSystemSettings()
  	auto pthis = this;
  	s->onFinalize([s, pthis, window]
  	{
