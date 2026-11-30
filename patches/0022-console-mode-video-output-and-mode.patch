@@ -1,0 +1,162 @@
+diff --git a/es-app/src/ApiSystem.cpp b/es-app/src/ApiSystem.cpp
+index eedfc03..9e535bc 100644
+--- a/es-app/src/ApiSystem.cpp
++++ b/es-app/src/ApiSystem.cpp
+@@ -2816,6 +2816,29 @@ std::pair<std::string, int> ApiSystem::setXdpDns(bool enable)
+ 	return executeScript(std::string("retrobox-xdp-dns ") + (enable ? "on" : "off") + " 2>&1", nullptr);
+ }
+ 
++bool ApiSystem::hasConsoleDisplaySettings()
++{
++	if (!hasConsoleSettings())
++		return false;
++
++	// asked once: it runs the program
++	static int supported = -1;
++	if (supported < 0)
++		supported = executeScript(getRetroboxSystemCommand() + " display available", nullptr).second == 0 ? 1 : 0;
++
++	return supported == 1;
++}
++
++std::pair<std::string, int> ApiSystem::setSystemDisplay(const std::string& output, const std::string& mode)
++{
++	return executeScript(getRetroboxSystemCommand() + " display set \"" + output + "\" \"" + mode + "\"", nullptr);
++}
++
++std::pair<std::string, int> ApiSystem::restartSession()
++{
++	return executeScript(getRetroboxSystemCommand() + " display restart", nullptr);
++}
++
+ std::string ApiSystem::getCurrentTimezone()
+ {
+ 	LOG(LogInfo) << "ApiSystem::getCurrentTimezone";
+diff --git a/es-app/src/ApiSystem.h b/es-app/src/ApiSystem.h
+index f9e29ac..a93d516 100644
+--- a/es-app/src/ApiSystem.h
++++ b/es-app/src/ApiSystem.h
+@@ -399,6 +399,12 @@ public:
+ 	std::vector<std::string> getSystemLanguages();
+ 	std::string getSystemLanguage();
+ 	std::pair<std::string, int> setSystemLanguage(const std::string& language);
++	// retrobox: console mode's main screen and its resolution (the system settings program's
++	// "display"): whether the session's outputs can be read and set, saving a choice (an output
++	// and a mode, "auto" for either) and starting the session over, which applies it
++	bool hasConsoleDisplaySettings();
++	std::pair<std::string, int> setSystemDisplay(const std::string& output, const std::string& mode);
++	std::pair<std::string, int> restartSession();
+ 	// retrobox: XDP's DNS over TLS (a drop-in of systemd-resolved), toggled from the
+ 	// network settings through retrobox-xdp-dns (retrobox-system-settings):
+ 	// 1 on, 0 off, -1 when this machine has no retrobox-xdp-dns
+diff --git a/es-app/src/guis/GuiMenu.cpp b/es-app/src/guis/GuiMenu.cpp
+index fd9ed61..b8fc0a8 100644
+--- a/es-app/src/guis/GuiMenu.cpp
++++ b/es-app/src/guis/GuiMenu.cpp
+@@ -1793,6 +1793,88 @@ void GuiMenu::openSystemSettings()
+ 	  }
+ 	}
+ 
++	// retrobox: console mode's main screen and its resolution, as batocera's VIDEO OUTPUT and
++	// VIDEO MODE. They are saved with the system settings program ("display set"); nothing
++	// changes while the menu is open: when it is left the session starts over and applies them
++	// before Retrobox starts ("display restart"), as batocera does
++#if !WIN32
++	if (ApiSystem::getInstance()->hasConsoleDisplaySettings())
++	{
++		const std::string displayCmd = ApiSystem::getInstance()->getRetroboxSystemCommand() + " display";
++
++		// the saved choice ("<output> <mode>", auto for either)
++		std::string curOutput = "auto";
++		std::string curMode = "auto";
++		for (const auto& current : getScriptOutput(displayCmd + " get"))
++		{
++			curOutput = current.first;
++			if (!current.second.empty()) curMode = current.second;
++			break;
++		}
++
++		auto display_output = std::make_shared<OptionListComponent<std::string>>(window, _("VIDEO OUTPUT"), false);
++		auto display_mode = std::make_shared<OptionListComponent<std::string>>(window, _("VIDEO MODE"), false);
++
++		display_output->add(_("AUTO"), "auto", curOutput == "auto");
++		bool outputFound = (curOutput == "auto");
++		for (const auto& o : getScriptOutput(displayCmd + " outputs"))
++		{
++			if (o.first == "Error:") continue; // the program's reason, not an output
++
++			bool isSelected = (o.first == curOutput);
++			if (isSelected) outputFound = true;
++			display_output->add(o.second.empty() ? o.first : o.second, o.first, isSelected);
++		}
++		if (!outputFound)
++			display_output->add(curOutput, curOutput, true); // saved for a screen that is not connected now
++
++		// the modes of the selected output (AUTO: the one in use), the saved one selected
++		auto populateModes = [display_mode, displayCmd](const std::string& output, const std::string& selected)
++		{
++			display_mode->clear();
++			display_mode->add(_("AUTO"), "auto", selected == "auto");
++
++			bool modeFound = (selected == "auto");
++			for (const auto& m : getScriptOutput(displayCmd + " modes \"" + output + "\""))
++			{
++				if (m.first == "Error:") continue;
++
++				bool isSelected = (m.first == selected);
++				if (isSelected) modeFound = true;
++				display_mode->add(m.second.empty() ? m.first : m.second, m.first, isSelected);
++			}
++			if (!modeFound)
++				display_mode->add(selected, selected, true);
++
++			display_mode->invalidate();
++		};
++		populateModes(curOutput, curMode);
++
++		// another output has other modes: the new one starts on AUTO
++		display_output->setSelectedChangedCallback([populateModes](std::string newOutput) {
++			populateModes(newOutput, "auto");
++		});
++
++		s->addWithDescription(_("VIDEO OUTPUT"), _("Sets the main screen. The other screens are turned off."), display_output);
++		s->addWithDescription(_("VIDEO MODE"), _("Sets the display's resolution. The session restarts to apply it."), display_mode);
++		s->addSaveFunc([display_output, display_mode, curOutput, curMode, s, window]
++		{
++			std::string newOutput = display_output->getSelected();
++			std::string newMode = display_mode->getSelected();
++			if (newOutput.empty()) newOutput = "auto";
++			if (newMode.empty()) newMode = "auto";
++			if (newOutput == curOutput && newMode == curMode)
++				return;
++
++			auto result = ApiSystem::getInstance()->setSystemDisplay(newOutput, newMode);
++			if (result.second != 0)
++				window->pushGui(new GuiMsgBox(window, result.first, _("OK"), nullptr));
++			else
++				s->setVariable("restartsession", true);
++		});
++	}
++#endif
++
+ #ifdef BATOCERA
+ 	// video device
+ 	std::vector<std::string> availableVideo = ApiSystem::getInstance()->getAvailableVideoOutputDevices();
+@@ -2366,6 +2448,17 @@ void GuiMenu::openSystemSettings()
+ 	auto pthis = this;
+ 	s->onFinalize([s, pthis, window]
+ 	{
++		// retrobox: a new main screen or video mode starts the session over, which applies it
++		// before Retrobox starts
++		if (s->getVariable("restartsession"))
++		{
++			auto result = ApiSystem::getInstance()->restartSession();
++			if (result.second == 0)
++				return;
++
++			window->pushGui(new GuiMsgBox(window, result.first, _("OK"), nullptr));
++		}
++
+ 		if (s->getVariable("exitreboot") && Settings::getInstance()->getBool("ExitOnRebootRequired"))
+ 		{
+ 			Utils::Platform::quitES(Utils::Platform::QuitMode::QUIT);
