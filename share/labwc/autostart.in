@@ -1,0 +1,32 @@
+# Generated from autostart.in by retrobox-session-labwc - do not edit (re-run install.sh instead).
+
+# The screen and resolution chosen in EmulationStation (retrobox-display),
+# applied first and synchronously so retrobox starts on the final screen and
+# resolution. The kernel command line's video= plays no part in it.
+@LABWC_DIR@/libexec/retrobox-display start
+
+# Report the environment labwc sets up for its children to
+# retrobox-session-labwc, which starts retrobox outside labwc's process
+# tree and needs it (DISPLAY for Ryujinx/Eden, XDG_SESSION_TYPE, ...).
+# Written atomically: the session script waits for this file to appear.
+if [ -n "${RETROBOX_LABWC_ENV_FILE:-}" ]; then
+  env | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XDG_SESSION_TYPE|XDG_CURRENT_DESKTOP|LABWC_PID)=' \
+    >"${RETROBOX_LABWC_ENV_FILE}.tmp" &&
+    mv "${RETROBOX_LABWC_ENV_FILE}.tmp" "${RETROBOX_LABWC_ENV_FILE}"
+fi
+
+# Audio: normally pipewire-pulse is started on demand by the user's systemd,
+# but nothing else on a minimal system makes sure of it. Harmless if it is
+# already running (or if there is no systemd user manager).
+systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service >/dev/null 2>&1 &
+
+# Headphones in the analog jack: analog duplex profile; out: HDMI.
+@LABWC_DIR@/libexec/retrobox-audio-jack &
+
+# Park the mouse pointer in the bottom-right corner, out of the way.
+@LABWC_DIR@/libexec/mouse-hide &
+
+# The session's steps, as in the Openbox session: the components' (such as
+# retrobox-greeter's power manager: screen off when idle, the lock screen),
+# then /etc/retrobox/session.d and ~/.config/retrobox/session.d.
+@LABWC_DIR@/libexec/retrobox-session-steps labwc
