@@ -1,0 +1,93 @@
+diff --git a/es-app/src/ApiSystem.cpp b/es-app/src/ApiSystem.cpp
+index 06c8cf1..d3b00ad 100644
+--- a/es-app/src/ApiSystem.cpp
++++ b/es-app/src/ApiSystem.cpp
+@@ -2887,6 +2887,28 @@ std::pair<std::string, int> ApiSystem::restartSession()
+ 	return executeScript(getRetroboxSystemCommand() + " display restart", nullptr);
+ }
+ 
++std::string ApiSystem::getPendingSystemDisplay()
++{
++	if (!hasConsoleSettings())
++		return "";
++
++	std::string pending;
++	auto result = executeScript(getRetroboxSystemCommand() + " display pending 2>/dev/null",
++		[&pending](const std::string& line) { if (pending.empty()) pending = Utils::String::trim(line); });
++
++	return result.second == 0 ? pending : "";
++}
++
++std::pair<std::string, int> ApiSystem::confirmSystemDisplay()
++{
++	return executeScript(getRetroboxSystemCommand() + " display confirm", nullptr);
++}
++
++std::pair<std::string, int> ApiSystem::revertSystemDisplay()
++{
++	return executeScript(getRetroboxSystemCommand() + " display revert", nullptr);
++}
++
+ std::string ApiSystem::getCurrentTimezone()
+ {
+ 	LOG(LogInfo) << "ApiSystem::getCurrentTimezone";
+diff --git a/es-app/src/ApiSystem.h b/es-app/src/ApiSystem.h
+index 2c3e0be..731ad6d 100644
+--- a/es-app/src/ApiSystem.h
++++ b/es-app/src/ApiSystem.h
+@@ -410,6 +410,13 @@ public:
+ 	bool hasConsoleDisplaySettings();
+ 	std::pair<std::string, int> setSystemDisplay(const std::string& output, const std::string& mode);
+ 	std::pair<std::string, int> restartSession();
++	// retrobox: a new main screen or mode is only on trial when the session starts on it: what
++	// it is ("<output> <mode>", empty when nothing waits for an answer), keeping it, and
++	// dropping it (the session starts over on the one kept before). Without an answer the
++	// system settings program drops it by itself after a while
++	std::string getPendingSystemDisplay();
++	std::pair<std::string, int> confirmSystemDisplay();
++	std::pair<std::string, int> revertSystemDisplay();
+ 	// retrobox: XDP's DNS over TLS (a drop-in of systemd-resolved), toggled from the
+ 	// network settings through retrobox-xdp-dns (retrobox-system-settings):
+ 	// 1 on, 0 off, -1 when this machine has no retrobox-xdp-dns
+diff --git a/es-app/src/main.cpp b/es-app/src/main.cpp
+index 9baa293..c300242 100644
+--- a/es-app/src/main.cpp
++++ b/es-app/src/main.cpp
+@@ -785,6 +785,37 @@ int main(int argc, char* argv[])
+ 	// Create a flag in  temporary directory to signal READY state
+ 	ApiSystem::getInstance()->setReadyFlag();
+ 
++#if !WIN32
++	// retrobox: the session has just started on a new main screen or video mode (console mode's
++	// VIDEO OUTPUT and VIDEO MODE): it is kept only if it is confirmed here, as batocera asks.
++	// Without an answer (a screen that shows nothing) the previous one comes back by itself
++	if (errorMsg == NULL)
++	{
++		std::string pendingDisplay = ApiSystem::getInstance()->getPendingSystemDisplay();
++		if (!pendingDisplay.empty())
++		{
++			Window* pWindow = &window;
++			auto msgBox = new GuiMsgBox(pWindow,
++				_("KEEP THIS VIDEO OUTPUT AND MODE?") + "\n" + pendingDisplay + "\n\n" +
++				_("WITHOUT AN ANSWER, THE PREVIOUS ONE COMES BACK IN A FEW SECONDS."),
++				_("KEEP"), [pWindow]
++				{
++					auto result = ApiSystem::getInstance()->confirmSystemDisplay();
++					if (result.second != 0)
++						pWindow->pushGui(new GuiMsgBox(pWindow, result.first, _("OK"), nullptr));
++				},
++				_("REVERT"), [pWindow]
++				{
++					auto result = ApiSystem::getInstance()->revertSystemDisplay();
++					if (result.second != 0)
++						pWindow->pushGui(new GuiMsgBox(pWindow, result.first, _("OK"), nullptr));
++				}, ICON_QUESTION);
++			msgBox->setDefaultButton(1); // a stray press of the accept button must not keep a mode nobody saw
++			window.pushGui(msgBox);
++		}
++	}
++#endif
++
+ 	// Play music
+ 	AudioManager::getInstance()->init();
+ 
