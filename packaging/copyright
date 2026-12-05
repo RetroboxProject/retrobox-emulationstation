@@ -50,6 +50,16 @@ Comment:
  Includes miniz (Rich Geldreich, RAD Game Tools and Valve Software), which is
  in the public domain under the Unlicense, as stated in the file itself.
 
+Files: es-core/src/utils/stb_image.h
+       es-core/src/utils/stb_image_resize2.h
+Copyright: 2017 Sean Barrett
+License: MIT
+Comment:
+ stb (https://github.com/nothings/stb): stb_image by Sean Barrett,
+ stb_image_resize2 by Jeff Roberts and Jorge L Rodriguez. Each file offers
+ two licences at the user's choice, MIT or public domain (the Unlicense), as
+ stated at its end; it is distributed here under MIT.
+
 Files: es-app/src/services/httplib.h
 Copyright: 2020 Yuji Hirose
 License: MIT
