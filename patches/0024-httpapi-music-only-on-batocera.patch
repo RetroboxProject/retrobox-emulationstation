@@ -1,0 +1,17 @@
+diff --git a/es-app/src/services/HttpApi.cpp b/es-app/src/services/HttpApi.cpp
+index b8d242e..cdb8a30 100644
+--- a/es-app/src/services/HttpApi.cpp
++++ b/es-app/src/services/HttpApi.cpp
+@@ -500,6 +500,7 @@ std::string HttpApi::getCaps()
+ }
+ 
+ // The music the control center shows : what plays, the source, the volumes
++#ifdef BATOCERA // retrobox: declared (and served) only on batocera, as in HttpApi.h
+ std::string HttpApi::getMusicInfo()
+ {
+ 	auto info = AudioManager::getInstance()->getMusicInfo();
+@@ -603,3 +604,4 @@ std::string HttpApi::getMusicQueue()
+ 	writer.EndArray();
+ 	return s.GetString();
+ }
++#endif
