@@ -1,8 +1,8 @@
 diff --git a/es-app/CMakeLists.txt b/es-app/CMakeLists.txt
-index caaf9c6..0499263 100644
+index dbdcc6b..c317312 100644
 --- a/es-app/CMakeLists.txt
 +++ b/es-app/CMakeLists.txt
-@@ -136,10 +136,12 @@ set(ES_HEADERS
+@@ -158,10 +158,12 @@ set(ES_HEADERS
      ${CMAKE_CURRENT_SOURCE_DIR}/src/ZaparooSupport.h
      ${CMAKE_CURRENT_SOURCE_DIR}/src/LibretroRatio.h # batocera
      ${CMAKE_CURRENT_SOURCE_DIR}/src/Win32ApiSystem.h # batocera
@@ -16,7 +16,7 @@ index caaf9c6..0499263 100644
      ${CMAKE_CURRENT_SOURCE_DIR}/src/FileSorts.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp
 diff --git a/es-app/src/FileData.cpp b/es-app/src/FileData.cpp
-index a660db3..129e505 100644
+index 58a5ddf..41adaa9 100644
 --- a/es-app/src/FileData.cpp
 +++ b/es-app/src/FileData.cpp
 @@ -39,6 +39,7 @@
@@ -27,16 +27,16 @@ index a660db3..129e505 100644
  #ifdef BATOCERA
  #include "views/ViewController.h"
  #include <mutex>
-@@ -714,6 +715,9 @@ bool FileData::launchGame(Window* window, LaunchGameOptions options)
+@@ -780,6 +781,9 @@ bool FileData::launchGame(Window* window, LaunchGameOptions options)
  	if (command.empty())
  		return false;
  
 +	// Retrobox: the in-game overlay draws its menu like ours
 +	RetroboxMenuTheme::exportForLaunch();
 +
- 	AudioManager::getInstance()->deinit();
- 	VolumeControl::getInstance()->deinit();
- 
+ #ifdef BATOCERA
+ 	AudioManager::getInstance()->prepareGameLaunch();
+ #endif
 diff --git a/es-app/src/RetroboxMenuTheme.cpp b/es-app/src/RetroboxMenuTheme.cpp
 new file mode 100644
 index 0000000..79d8854
@@ -356,10 +356,10 @@ index 0000000..944b1e3
 +
 +#endif // ES_APP_RETROBOX_MENU_THEME_H
 diff --git a/es-core/src/Settings.cpp b/es-core/src/Settings.cpp
-index 2be5f4e..8055c98 100644
+index 37f6690..6b7e211 100644
 --- a/es-core/src/Settings.cpp
 +++ b/es-core/src/Settings.cpp
-@@ -560,6 +560,12 @@ SETTINGS_GETSET(bool, mBoolMap, getBool, setBool, false);
+@@ -562,6 +562,12 @@ SETTINGS_GETSET(bool, mBoolMap, getBool, setBool, false);
  SETTINGS_GETSET(int, mIntMap, getInt, setInt, 0);
  SETTINGS_GETSET(float, mFloatMap, getFloat, setFloat, 0.0f);
  
